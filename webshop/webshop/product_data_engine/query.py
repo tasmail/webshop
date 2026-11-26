@@ -97,8 +97,13 @@ class ProductQuery:
 		# MySQL does not support offset without limit,
 		# frappe does not accept two parameters for limit
 		# https://dev.mysql.com/doc/refman/8.0/en/select.html#id4651989
+		# DISTINCT: filters on a child table (Website Item Group, a Table MultiSelect field) join its rows,
+		# an item with N matching rows must still be one result and one in the count.
+		# `ranking` is selected because every ORDER BY column must be in the select list of a DISTINCT query.
 		count_items = frappe.db.get_all(
 			"Website Item",
+			distinct=True,
+			fields=["name", "ranking"],
 			filters=self.filters,
 			or_filters=self.or_filters,
 			limit_page_length=184467440737095516,
@@ -115,6 +120,7 @@ class ProductQuery:
 
 		items = frappe.db.get_all(
 			"Website Item",
+			distinct=True,
 			fields=self.fields,
 			filters=self.filters,
 			or_filters=self.or_filters,
