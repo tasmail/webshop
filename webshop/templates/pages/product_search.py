@@ -14,7 +14,10 @@ from webshop.webshop.redisearch_utils import (
 	WEBSITE_ITEM_NAME_AUTOCOMPLETE,
 	is_redisearch_enabled,
 )
-from webshop.webshop.shopping_cart.product_info import set_product_info_for_website
+from webshop.webshop.shopping_cart.product_info import (
+	get_pricing_context,
+	set_product_info_for_website,
+)
 
 no_cache = 1
 
@@ -27,8 +30,10 @@ def get_context(context):
 def get_product_list(search=None, start=0, limit=12):
 	data = get_product_data(search, start, limit)
 
+	# party and price list are the same for every item: resolve them once, not per item
+	pricing_context = get_pricing_context() if data else None
 	for item in data:
-		set_product_info_for_website(item)
+		set_product_info_for_website(item, pricing_context)
 
 	return [get_item_for_list_in_html(r) for r in data]
 
