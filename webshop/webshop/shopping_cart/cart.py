@@ -486,9 +486,19 @@ def set_price_list_and_rate(quotation, cart_settings):
 
 def _set_price_list(cart_settings, quotation=None):
 	"""Set price list based on customer or shopping cart default"""
+	party_name = quotation.get("party_name") if quotation else get_party().get("name")
+	selling_price_list = _get_selling_price_list(cart_settings, party_name)
+
+	if quotation:
+		quotation.selling_price_list = selling_price_list
+
+	return selling_price_list
+
+
+def _get_selling_price_list(cart_settings, party_name):
+	"""Default price list of the customer, else the one of the shopping cart settings"""
 	from erpnext.accounts.party import get_default_price_list
 
-	party_name = quotation.get("party_name") if quotation else get_party().get("name")
 	selling_price_list = None
 
 	# check if default customer price list exists
@@ -498,9 +508,6 @@ def _set_price_list(cart_settings, quotation=None):
 	# check default price list in shopping cart
 	if not selling_price_list:
 		selling_price_list = cart_settings.price_list
-
-	if quotation:
-		quotation.selling_price_list = selling_price_list
 
 	return selling_price_list
 

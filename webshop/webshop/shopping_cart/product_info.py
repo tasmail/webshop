@@ -8,7 +8,12 @@ from webshop.webshop.doctype.webshop_settings.webshop_settings import (
 	get_shopping_cart_settings,
 	show_quantity_in_website,
 )
-from webshop.webshop.shopping_cart.cart import _get_cart_quotation, _set_price_list, get_party
+from webshop.webshop.shopping_cart.cart import (
+	_get_cart_quotation,
+	_get_selling_price_list,
+	_set_price_list,
+	get_party,
+)
 from webshop.webshop.utils.product import get_non_stock_item_status, get_web_item_qty_in_stock
 
 
@@ -17,7 +22,30 @@ def get_product_info_for_website(item_code, skip_quotation_creation=False):
 	"""
 	Get product price / stock info for website
 	"""
+	return _get_product_info_for_website(item_code, skip_quotation_creation)
 
+
+def get_pricing_context():
+	"""
+	Resolve the party and the selling price list of the session user once,
+	for a caller that needs product info of many items in one go (e.g. a listing).
+
+	Pass the result as `pricing_context` to `_get_product_info_for_website`.
+	Returns None if the cart is disabled (no party is resolved then, as before).
+	The result is not stored anywhere: its lifetime is that of the caller.
+	"""
+	cart_settings = get_shopping_cart_settings()
+	if not cart_settings.enabled:
+		return None
+
+	party = get_party()
+	return frappe._dict(
+		party=party,
+		selling_price_list=_get_selling_price_list(cart_settings, party.get("name")),
+	)
+
+
+def _get_product_info_for_website(item_code, skip_quotation_creation=False, pricing_context=None):
 	cart_settings = get_shopping_cart_settings()
 	if not cart_settings.enabled:
 		# return settings even if cart is disabled
@@ -27,14 +55,17 @@ def get_product_info_for_website(item_code, skip_quotation_creation=False):
 	if not skip_quotation_creation:
 		cart_quotation = _get_cart_quotation()
 
-	selling_price_list = (
-		cart_quotation.get("selling_price_list") if cart_quotation else _set_price_list(cart_settings, None)
-	)
+	if cart_quotation:
+		selling_price_list = cart_quotation.get("selling_price_list")
+	elif pricing_context:
+		selling_price_list = pricing_context.selling_price_list
+	else:
+		selling_price_list = _set_price_list(cart_settings, None)
 
 	price = {}
 	if cart_settings.show_price:
 		is_guest = frappe.session.user == "Guest"
-		party = get_party()
+		party = pricing_context.party if pricing_context else get_party()
 
 		# Show Price if logged in.
 		# If not logged in, check if price is hidden for guest.
@@ -84,11 +115,13 @@ def get_product_info_for_website(item_code, skip_quotation_creation=False):
 	return frappe._dict({"product_info": product_info, "cart_settings": cart_settings})
 
 
-def set_product_info_for_website(item):
-	"""set product price uom for website"""
-	product_info = get_product_info_for_website(item.item_code, skip_quotation_creation=True).get(
-		"product_info"
-	)
+def set_product_info_for_website(item, pricing_context=None):
+	"""set product price uom for website
+
+	Pass `get_pricing_context()` when this is called for many items in one go."""
+	product_info = _get_product_info_for_website(
+		item.item_code, skip_quotation_creation=True, pricing_context=pricing_context
+	).get("product_info")
 
 	if product_info:
 		item.update(product_info)

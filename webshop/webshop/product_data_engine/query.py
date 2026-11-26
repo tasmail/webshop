@@ -5,7 +5,10 @@ import frappe
 from frappe.utils import flt
 
 from webshop.webshop.doctype.item_review.item_review import get_customer
-from webshop.webshop.shopping_cart.product_info import get_product_info_for_website
+from webshop.webshop.shopping_cart.product_info import (
+	_get_product_info_for_website,
+	get_pricing_context,
+)
 from webshop.webshop.utils.product import get_non_stock_item_status
 
 
@@ -222,10 +225,13 @@ class ProductQuery:
 
 	def add_display_details(self, result, discount_list, cart_items):
 		"""Add price and availability details in result."""
+		# party and price list are the same for every item: resolve them once, not per item
+		pricing_context = get_pricing_context() if result else None
+
 		for item in result:
-			product_info = get_product_info_for_website(item.item_code, skip_quotation_creation=True).get(
-				"product_info"
-			)
+			product_info = _get_product_info_for_website(
+				item.item_code, skip_quotation_creation=True, pricing_context=pricing_context
+			).get("product_info")
 
 			if product_info and product_info["price"]:
 				# update/mutate item and discount_list objects
